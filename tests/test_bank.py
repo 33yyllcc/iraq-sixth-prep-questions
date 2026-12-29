@@ -93,28 +93,16 @@ class Bad(unittest.TestCase):
         self.one("المادة: الأحياء\n", "", "سطر «المادة:»")
 
     def test_wrong_folder(self):
-        self.one("راجعها: مثال", "راجعها: مثال", "مكانه بمجلد physics", folder="physics")
+        self.one("س:", "س:", "مكانه بمجلد physics", folder="physics")
 
     def test_hash_left_in(self):
         self.one("س: لماذا لا", "# س: لماذا لا", "شيل علامة #")
-
-    def test_reviewed_without_name(self):
-        self.one("راجعها: مثال", "راجعها:", "اكتب اسمك أو لقبك بسطر «راجعها:»")
-
-    def test_unknown_state(self):
-        self.one("الحالة: مراجعة", "الحالة: خلصت", "سطر «الحالة:»")
-
-    def test_source_removed(self):
-        self.one("المصدر: مسودة مكتوبة بمساعدة الذكاء الاصطناعي\n", "", "سطر «المصدر:»")
-
-    def test_note_left_after_review(self):
-        self.one("س: لماذا لا", "# للمراجع: تأكد من المصطلح\nس: لماذا لا", "ملاحظة للمراجع")
 
     def test_too_few(self):
         self.one(GOOD[GOOD.rindex("س:"):], "", "بالملف 4 سؤال")
 
     def test_loose_words(self):
-        self.one("راجعها: مثال", "راجعها: مثال\nهلو هاي أسئلتي", "كلام قبل أول سؤال")
+        self.one("الموضوع: انقسام الخلية", "الموضوع: انقسام الخلية\nهلو هاي أسئلتي", "كلام قبل أول سؤال")
 
 
 class Whole(unittest.TestCase):
@@ -133,29 +121,29 @@ class Whole(unittest.TestCase):
     def test_wrong_ending(self):
         self.assertIn("biology/a.docx", bank.read_all(self.folder(a__docx=GOOD))[1])
 
-    def test_draft_is_valid_but_stays_out(self):
-        text = GOOD.replace("الحالة: مراجعة\nراجعها: مثال", "الحالة: مسودة\nراجعها:\n# للمراجع: تأكد")
-        self.assertEqual(errors(text), [])
-        self.assertEqual(build.build(self.folder(a__txt=text)), {})
-
-    def test_written_by_a_contributor(self):
-        """ملف كتبه شخص من الصفر: ما بيه «المصدر:» ولا «الحالة:»، ويدخل بالبنك."""
-        text = GOOD.replace("المصدر: مسودة مكتوبة بمساعدة الذكاء الاصطناعي\nالحالة: مراجعة\nراجعها: مثال", "الكاتب: زينب")
-        self.assertEqual(errors(text), [])
-        self.assertIn("biology", build.build(self.folder(a__txt=text)))
-
-    def test_status_removed_from_draft(self):
-        text = GOOD.replace("الحالة: مراجعة\n", "")
-        self.assertTrue(any("سطر «الحالة:»" in error for error in errors(text)))
-
     def test_added_question_keeps_its_writer(self):
         page, found = bank.check_text(GOOD.rstrip() + "\nكتبه: زينب\n")
         self.assertEqual(found, [])
         self.assertEqual([q["by"] for q in page["questions"]], ["", "", "", "", "زينب"])
         self.assertTrue(page["questions"][-1]["why"].endswith("وتنقسم."))
 
+    def test_unreviewed_topic_stays_out(self):
+        self.assertEqual(build.build(self.folder(a__txt=GOOD), {}), {})
+
+    def test_old_header_lines_still_pass(self):
+        text = GOOD.replace("الموضوع: انقسام الخلية",
+                            "الموضوع: انقسام الخلية\nالحالة: مراجعة\nراجعها: زينب\nالكاتب: زينب")
+        self.assertEqual(errors(text), [])
+
+    def test_review_record(self):
+        pages = {"biology/a.txt": bank.check_text(GOOD)[0]}
+        good = {"reviewed": {"biology/a.txt": {"by": "زينب"}}, "look_again": {"biology/a.txt": {"5": "المصطلح"}}}
+        self.assertEqual(bank.check_reviews(good, pages), [])
+        bad = {"reviewed": {"biology/b.txt": {"by": ""}}, "look_again": {"biology/a.txt": {"6": "المصطلح"}}}
+        self.assertEqual(len(bank.check_reviews(bad, pages)), 3)
+
     def test_pack(self):
-        pack = build.build(self.folder(a__txt=GOOD))["biology"]
+        pack = build.build(self.folder(a__txt=GOOD), {"biology/a.txt"})["biology"]
         exam = pack["chapters"][0]["topics"][0]["exams"][0]
         self.assertEqual((pack["format"], exam["name"], len(exam["questions"])),
                          ("bait-pack-1", "انقسام الخلية (1)", 5))

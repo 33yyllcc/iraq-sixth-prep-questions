@@ -6,10 +6,11 @@ import os
 import sys
 from pathlib import Path
 
-from bank import READY, ROOT, check_text, read_all
+from bank import ROOT, check_reviews, check_text, read_all, reviews
 
 
 def main(names: list[str]) -> int:
+    record = reviews()
     if names:
         errors, pages = {}, {}
         for name in names:
@@ -18,17 +19,19 @@ def main(names: list[str]) -> int:
                 errors[name] = found
     else:
         pages, errors = read_all(ROOT / "questions")
+        if found := check_reviews(record, pages):
+            errors["reviews.json"] = found
     lines = []
     for name, found in errors.items():
         lines += [f"❌ {name}", *(f"- {error}" for error in found), ""]
-    ready = [page for page in pages.values() if page["questions"]]
-    total = sum(len(page["questions"]) for page in ready)
+    ready = [name for name, page in pages.items() if page["questions"]]
+    total = sum(len(pages[name]["questions"]) for name in ready)
     if errors:
         lines.append(f"لازم تتصلح {len(errors)} من الملفات. عدّل نفس الملف، والفحص يشتغل من جديد وحده.")
     else:
-        done = sum(page["status"] in READY for page in ready)
-        lines.append(f"✅ شكل الملفات سليم. الأسئلة: {total}. الملفات: {done} مراجعة أو كتبها مساهم، "
-                     f"{len(ready) - done} مسودة تنتظر مراجعة، {len(pages) - len(ready)} تنتظر كاتب")
+        done = sum(name in record["reviewed"] for name in ready)
+        lines.append(f"✅ شكل الملفات سليم. الأسئلة: {total}. الملفات: {done} متراجعة، "
+                     f"{len(ready) - done} تنتظر مراجعة، {len(pages) - len(ready)} تنتظر كاتب")
         lines.append("الفاحص يشوف الشكل بس. صحة الجواب يتأكد منها المراجع من الكتاب.")
     report = "\n".join(lines)
     print(report)

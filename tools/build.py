@@ -1,15 +1,15 @@
 """يجمع الأسئلة السليمة بملف json لكل مادة:  python3 tools/build.py
 الناتج بمجلد packs، بصيغة bait-pack-1 اللي يقراها بوت «جنطة السادس الاعدادي».
-المسودات اللي ما راجعها أحد ما تدخل.
+بس المواضيع المتراجعة تدخل، حسب reviews.json.
 """
 
 import json
 from pathlib import Path
 
-from bank import READY, ROOT, curriculum, letter_place, read_all
+from bank import ROOT, curriculum, letter_place, read_all, reviews
 
 
-def build(folder: Path) -> dict[str, dict]:
+def build(folder: Path, reviewed) -> dict[str, dict]:
     pages, errors = read_all(folder)
     if errors:
         raise SystemExit("❌ أكو ملفات بيها أخطاء. شغّل tools/check.py أول")
@@ -20,8 +20,8 @@ def build(folder: Path) -> dict[str, dict]:
             topics = []
             for topic in chapter["topics"]:
                 place = (subject["name"], chapter["name"], topic["name"])
-                written = [page for page in pages.values()
-                           if page["status"] in READY and page["questions"]
+                written = [page for name, page in pages.items()
+                           if name in reviewed and page["questions"]
                            and (page["subject"], page["chapter"], page["topic"]) == place]
                 exams = [{"name": f"{topic['name']} ({number})", "questions": [
                     {"q": item["q"], "options": item["options"], "answer": letter_place(item["answer"]),
@@ -39,7 +39,7 @@ def build(folder: Path) -> dict[str, dict]:
 if __name__ == "__main__":
     out = ROOT / "packs"
     out.mkdir(exist_ok=True)
-    ready = build(ROOT / "questions")
+    ready = build(ROOT / "questions", reviews()["reviewed"])
     for folder, pack in ready.items():
         (out / f"{folder}.json").write_text(json.dumps(pack, ensure_ascii=False, indent=2) + "\n", "utf-8")
-    print("✅ انكتب: " + ("، ".join(f"packs/{name}.json" for name in ready) or "ولا ملف، لأن بعد ماكو ملفات مراجعة"))
+    print("✅ انكتب: " + ("، ".join(f"packs/{name}.json" for name in ready) or "ولا ملف، لأن بعد ماكو مواضيع متراجعة"))
