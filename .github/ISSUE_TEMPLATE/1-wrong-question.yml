@@ -1,0 +1,23 @@
+name: بلّغ عن سؤال غلط
+description: جواب غلط، شرح مو واضح، أو غلط إملائي
+title: "سؤال غلط: "
+labels: ["غلط"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: السؤال
+      description: انسخ نص السؤال، أو اكتب اسم الملف ورقم السؤال
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: شنو الغلط؟
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: منين تأكدت؟
+      description: مثلاً رقم الصفحة بالكتاب

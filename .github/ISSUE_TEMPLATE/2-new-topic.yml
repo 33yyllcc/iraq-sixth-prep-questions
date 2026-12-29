@@ -1,0 +1,23 @@
+name: اقترح موضوع جديد
+description: موضوع بالمنهج ما موجود بالمهام
+title: "موضوع جديد: "
+labels: ["اقتراح"]
+body:
+  - type: dropdown
+    id: subject
+    attributes:
+      label: المادة
+      options: ["الأحياء", "الكيمياء", "الفيزياء", "مادة ثانية"]
+    validations:
+      required: true
+  - type: input
+    id: topic
+    attributes:
+      label: الفصل والموضوع
+    validations:
+      required: true
+  - type: dropdown
+    id: writer
+    attributes:
+      label: تريد تكتبه إنت؟
+      options: ["إي", "لا، بس أقترحه"]

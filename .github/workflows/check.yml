@@ -1,0 +1,30 @@
+name: فحص الأسئلة
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: افحص ملفات الأسئلة
+        run: python3 tools/check.py
+      - name: جرّب الفاحص نفسه
+        run: python3 tests/test_bank.py
+      - name: اجمع الأسئلة
+        run: python3 tools/build.py
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: packs
+          path: packs/
+          if-no-files-found: ignore
