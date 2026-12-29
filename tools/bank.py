@@ -13,14 +13,19 @@ OPTIONS_MIN, OPTIONS_MAX = 2, 4
 QUESTIONS_MIN, QUESTIONS_MAX = 5, 20
 LETTERS = "أبجد"
 TEMPLATE_QUESTION = "نص السؤال؟"
-HEADERS = {"المادة": "subject", "الفصل": "chapter", "الموضوع": "topic", "الكاتب": "author"}
+HEADERS = {"المادة": "subject", "الفصل": "chapter", "الموضوع": "topic", "المصدر": "source",
+           "الحالة": "status", "راجعها": "reviewer", "الكاتب": "author"}
+DRAFT, REVIEWED, WRITTEN = "مسودة", "مراجعة", "كتبها مساهم"
+READY = REVIEWED, WRITTEN  # اللي تدخل بملفات json. المسودة ما تدخل
 
 _INVISIBLE = re.compile("[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\u0640]")
 _DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
-_HEADER = re.compile(r"^(المادة|الفصل|الموضوع|الكاتب)\s*:\s*(.*)$")
+_HEADER = re.compile(rf"^({'|'.join(HEADERS)})\s*:\s*(.*)$")
 _QUESTION = re.compile(r"^(?:س|السؤال)\s*\d*\s*[:).\-]\s*(.*)$")
 _OPTION = re.compile(r"^([أاإآبجد])\s*[).\-:]\s*(.*)$")
 _ANSWER = re.compile(r"^(?:الجواب|الاجابة|الإجابة|جواب)(?: الصحيح| الصحيحة)?\s*:\s*(.*)$")
+_BY = re.compile(r"^كتبه\s*:\s*(.*)$")
+_NOTE = re.compile(r"^#\s*للمراجع\s*:")
 _WHY = re.compile(r"^(?:الشرح|شرح|السبب)\s*:\s*(.*)$")
 _POINTS_ELSEWHERE = re.compile(
     r"^(?:كل|جميع)\s+(?:ما\s|مما\s|الخيارات|الإجابات|الاجابات|الأجوبة)|^لا\s*شيء\s+مما|^[أبجد]\s*و\s*[أبجد]$")
@@ -44,11 +49,13 @@ def letter_place(text: str) -> int | None:
 
 def parse(text: str) -> dict:
     """يحول الملف إلى معلومات وأسئلة، ويحفظ رقم سطر كل سؤال حتى نگول وين الغلط."""
-    page = {"subject": "", "chapter": "", "topic": "", "author": "", "questions": [], "loose": [], "hidden": []}
+    page = {**dict.fromkeys(HEADERS.values(), ""), "questions": [], "loose": [], "hidden": [], "notes": []}
     question, field = None, None
     for number, raw in enumerate(text.splitlines(), 1):
         line = tidy(raw)
         if line.startswith("#"):
+            if _NOTE.match(line):
+                page["notes"].append(number)
             hidden = _QUESTION.match(line.lstrip("# "))
             if hidden and hidden[1] not in ("", TEMPLATE_QUESTION):
                 page["hidden"].append(number)
@@ -58,7 +65,8 @@ def parse(text: str) -> dict:
         if question is None and (found := _HEADER.match(line)):
             page[HEADERS[found[1]]] = found[2]
         elif found := _QUESTION.match(line):
-            question = {"line": number, "q": found[1], "options": [], "letters": [], "answer": "", "why": ""}
+            question = {"line": number, "q": found[1], "options": [], "letters": [], "answer": "", "why": "",
+                        "by": ""}
             page["questions"].append(question)
             field = "q"
         elif question is None:
@@ -67,6 +75,8 @@ def parse(text: str) -> dict:
             question["answer"], field = found[1], "answer"
         elif found := _WHY.match(line):
             question["why"], field = found[1], "why"
+        elif found := _BY.match(line):
+            question["by"], field = found[1], "by"
         elif field in ("q", "option") and (found := _OPTION.match(line)):
             question["options"].append(found[2])
             question["letters"].append(letter_place(found[1]))
@@ -127,9 +137,27 @@ def check_place(page: dict, folder: str | None) -> list[str]:
     return []
 
 
+def check_state(page: dict) -> list[str]:
+    """المسودة تبقى مسودة لحد ما يراجعها شخص ويكتب اسمه."""
+    if not page["questions"]:
+        return []
+    if not page["status"] and not page["source"]:
+        page["status"] = WRITTEN  # ملف كتبه مساهم من الصفر، بدون سطر «الحالة:»
+        return []
+    if page["status"] not in (DRAFT, REVIEWED, WRITTEN):
+        return [f"سطر «الحالة:» لازم يكون «{DRAFT}» أو «{REVIEWED}» أو «{WRITTEN}»"]
+    if page["status"] != WRITTEN and not page["source"]:
+        return ["رجع سطر «المصدر:» مثل ما كان. لازم يبقى مكتوب منين جت المسودة"]
+    if page["status"] == REVIEWED and not page["reviewer"]:
+        return ["كتبت إنها مراجعة، فاكتب اسمك أو لقبك بسطر «راجعها:»"]
+    if page["status"] == REVIEWED and page["notes"]:
+        return [f"السطر {page['notes'][0]}: بعدها أكو ملاحظة للمراجع. تأكد منها وامسح سطرها"]
+    return []
+
+
 def check_text(text: str, folder: str | None = None) -> tuple[dict, list[str]]:
     page = parse(text)
-    errors = check_place(page, folder)
+    errors = check_place(page, folder) + check_state(page)
     if page["hidden"]:
         errors.append(f"السطر {page['hidden'][0]}: شيل علامة # من بداية أسطر السؤال، لأن السطر اللي يبدي بيها ما ينقرا")
     if page["loose"]:

@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from bank import ROOT, check_text, read_all
+from bank import READY, ROOT, check_text, read_all
 
 
 def main(names: list[str]) -> int:
@@ -26,8 +26,10 @@ def main(names: list[str]) -> int:
     if errors:
         lines.append(f"لازم تتصلح {len(errors)} من الملفات. عدّل نفس الملف، والفحص يشتغل من جديد وحده.")
     else:
-        lines.append(f"✅ كلشي سليم. الملفات المكتوبة: {len(ready)}، الأسئلة: {total}، "
-                     f"المواضيع اللي تنتظر كاتب: {len(pages) - len(ready)}")
+        done = sum(page["status"] in READY for page in ready)
+        lines.append(f"✅ شكل الملفات سليم. الأسئلة: {total}. الملفات: {done} مراجعة أو كتبها مساهم، "
+                     f"{len(ready) - done} مسودة تنتظر مراجعة، {len(pages) - len(ready)} تنتظر كاتب")
+        lines.append("الفاحص يشوف الشكل بس. صحة الجواب يتأكد منها المراجع من الكتاب.")
     report = "\n".join(lines)
     print(report)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
